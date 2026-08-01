@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alibaba Qwen Web Scraping Chatbot</title>
+    <style>
+        /* General Reset & Body */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* Chat Container */
+        .chat-container {
+            width: 450px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            height: 650px;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #ff6a00, #ee0979);
+            color: white;
+            padding: 18px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            letter-spacing: 0.5px;
+        }
+
+        /* URL Input Area */
+        .url-input {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            background: #fafafa;
+        }
+
+        .url-input label {
+            font-size: 0.8rem;
+            color: #666;
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .url-input input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        .url-input input:focus {
+            border-color: #ff6a00;
+        }
+
+        /* Messages Area */
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #fcfcfc;
+        }
+
+        /* Message Bubbles */
+        .msg {
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 85%;
+            word-wrap: break-word;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .user {
+            background: #e3f2fd;
+            color: #0d47a1;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot {
+            background: #ffffff;
+            color: #333;
+            align-self: flex-start;
+            border: 1px solid #eee;
+            border-bottom-left-radius: 4px;
+        }
+
+        .bot.thinking {
+            color: #888;
+            font-style: italic;
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 15px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+            background: #fff;
+        }
+
+        .input-area input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 24px;
+            outline: none;
+            font-size: 0.95rem;
+        }
+
+        .input-area input:focus {
+            border-color: #ff6a00;
+        }
+
+        .input-area button {
+            padding: 0 20px;
+            background: linear-gradient(135deg, #ff6a00, #ee0979);
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        .input-area button:hover {
+            opacity: 0.9;
+        }
+
+        .input-area button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="chat-container">
+        <div class="header">🤖 AI Web Scraping Chatbot</div>
+
+        <div class="url-input">
+            <label for="urlInput">Target Website URL:</label>
+            <input type="text" id="urlInput" placeholder="e.g., https://en.wikipedia.org/wiki/Artificial_intelligence">
+        </div>
+
+        <div class="messages" id="messages">
+            <div class="msg bot">Hello! 👋 Enter a website URL above, then ask me a question about its content.</div>
+        </div>
+
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Ask a question about the website..."
+                onkeypress="handleEnter(event)">
+            <button id="sendBtn" onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const messagesDiv = document.getElementById('messages');
+        const userInput = document.getElementById('userInput');
+        const urlInput = document.getElementById('urlInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // Function to add a message bubble to the chat
+        function addMessage(text, sender, isThinking = false) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('msg', sender);
+            if (isThinking) msgDiv.classList.add('thinking');
+            msgDiv.innerText = text;
+            messagesDiv.appendChild(msgDiv);
+            // Auto-scroll to the bottom
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Main function to handle sending the message
+        async function sendMessage() {
+            const url = urlInput.value.trim();
+            const message = userInput.value.trim();
+
+            if (!url) {
+                alert("Please enter a website URL first!");
+                urlInput.focus();
+                return;
+            }
+            if (!message) return;
+
+            // 1. Show user message
+            addMessage(message, 'user');
+            userInput.value = '';
+
+            // 2. Disable button and show thinking state
+            sendBtn.disabled = true;
+            addMessage("Scraping website and thinking... 🤔", 'bot', true);
+
+            try {
+                // 3. Send data to backend (Using relative URL '/api/chat' so it works on any port!)
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url, userMessage: message })
+                });
+
+                const data = await response.json();
+
+                // 4. Remove the "thinking" message
+                const thinkingMsg = messagesDiv.querySelector('.thinking');
+                if (thinkingMsg) thinkingMsg.remove();
+
+                // 5. Show the final response
+                if (data.error) {
+                    addMessage("⚠️ Error: " + data.error, 'bot');
+                } else {
+                    addMessage(data.reply, 'bot');
+                }
+            } catch (error) {
+                // Remove thinking message on network error
+                const thinkingMsg = messagesDiv.querySelector('.thinking');
+                if (thinkingMsg) thinkingMsg.remove();
+                addMessage("❌ Failed to connect to server. Is the backend running?", 'bot');
+                console.error("Fetch Error:", error);
+            } finally {
+                // 6. Re-enable button
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        // Allow sending message by pressing "Enter"
+        function handleEnter(event) {
+            if (event.key === 'Enter') sendMessage();
+        }
+    </script>
+
+</body>
+
+</html>
